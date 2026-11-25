@@ -239,7 +239,6 @@
     <div class="card">
       <div class="card-title">
         <span>实时监测数据</span>
-        <span id="waterModeBadge" class="tag">灌溉模式</span>
       </div>
       <div class="metrics">
         <div class="metric-box">
@@ -556,7 +555,6 @@
     $('valPumpMode').textContent =
       (state.pump_state ? 'ON' : 'OFF') + ' / ' + (state.control_mode ? 'AUTO' : 'MANUAL');
 
-    $('waterModeBadge').textContent = state.water_mode ? '排水模式' : '灌溉模式';
     $('modeBadge').textContent = state.control_mode ? 'AUTO' : 'MANUAL';
 
     var isAuto = state.control_mode === 1;
