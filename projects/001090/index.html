@@ -52,6 +52,11 @@ body{display:flex;flex-direction:column;max-width:420px;margin:0 auto;}
 .metric .value{font-size:28px;font-weight:700;line-height:1;}
 .metric .unit{font-size:13px;color:var(--sub);font-weight:400;margin-left:4px;}
 .metric .value.alarm{color:var(--alarm);}
+.metric .value.sm{font-size:20px;}
+.gps-tag{display:inline-block;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:600;}
+.gps-tag.nodata{background:#FFEBEE;color:var(--alarm);}
+.gps-tag.nofix{background:#FFF3E0;color:#EF6C00;}
+.gps-tag.fix{background:#E8F5E9;color:var(--ok);}
 
 .alarm-ok{display:flex;align-items:center;gap:8px;color:var(--ok);font-size:15px;font-weight:600;}
 .alarm-on{background:#FFEBEE;border-radius:8px;padding:10px;color:var(--alarm);font-size:14px;font-weight:600;line-height:1.5;}
@@ -140,6 +145,30 @@ canvas{display:block;width:100%;height:200px;background:#FAFAFA;border-radius:6p
     <div class="metric">
       <span class="label">雨情</span>
       <span><span class="value" id="vRain">--</span></span>
+    </div>
+    <div class="metric">
+      <span class="label">风速</span>
+      <span><span class="value" id="vWindSpd">--</span><span class="unit">m/s</span></span>
+    </div>
+    <div class="metric">
+      <span class="label">风向</span>
+      <span><span class="value sm" id="vWindDir">--</span></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">GPS 定位</div>
+    <div class="metric">
+      <span class="label">定位状态</span>
+      <span id="vGpsState" class="gps-tag nodata">等待数据</span>
+    </div>
+    <div class="metric">
+      <span class="label">纬度</span>
+      <span><span class="value sm" id="vGpsLat">--</span></span>
+    </div>
+    <div class="metric">
+      <span class="label">经度</span>
+      <span><span class="value sm" id="vGpsLon">--</span></span>
     </div>
   </div>
 
@@ -376,6 +405,13 @@ window.onBtDisconnected = function(){
   document.getElementById('vHumi').textContent = '--';
   document.getElementById('vPress').textContent = '--';
   document.getElementById('vRain').textContent = '--';
+  document.getElementById('vWindSpd').textContent = '--';
+  document.getElementById('vWindDir').textContent = '--';
+  var gpsEl = document.getElementById('vGpsState');
+  gpsEl.textContent = '等待数据';
+  gpsEl.className = 'gps-tag nodata';
+  document.getElementById('vGpsLat').textContent = '--';
+  document.getElementById('vGpsLon').textContent = '--';
   document.getElementById('alarmBox').innerHTML = '<span class="alarm-off">等待设备数据…</span>';
 
   reported = { Tmax: null, Hmax: null };
@@ -473,6 +509,46 @@ function parseTelemetry(line){
 
   var rainText = (currentData.Rain === 1) ? '有雨' : '无雨';
   vRain.textContent = rainText;
+
+  /* 风速 / 风向 */
+  if (obj.WS !== undefined) {
+    var ws = numOrNull(obj.WS);
+    document.getElementById('vWindSpd').textContent = (ws === null) ? '--' : ws.toFixed(1);
+  }
+  if (obj.WD !== undefined) {
+    var dirMap = { N:'北', NE:'东北', E:'东', SE:'东南', S:'南', SW:'西南', W:'西', NW:'西北' };
+    var wd = obj.WD.toUpperCase();
+    document.getElementById('vWindDir').textContent = dirMap[wd] ? (wd + ' (' + dirMap[wd] + ')') : wd;
+  }
+
+  /* GPS 三态：0=无数据 1=搜星中(未定位) 2=已定位 */
+  if (obj.GPS !== undefined) {
+    var gpsState = parseInt(obj.GPS, 10);
+    var sats = (obj.Sat !== undefined) ? parseInt(obj.Sat, 10) : 0;
+    if (isNaN(sats)) sats = 0;
+    var gpsEl = document.getElementById('vGpsState');
+    var latEl = document.getElementById('vGpsLat');
+    var lonEl = document.getElementById('vGpsLon');
+
+    if (gpsState === 2) {
+      gpsEl.textContent = '已定位 (' + sats + '星)';
+      gpsEl.className = 'gps-tag fix';
+      var lat = numOrNull(obj.Lat);
+      var lon = numOrNull(obj.Lon);
+      latEl.textContent = (lat === null) ? '--' : (Math.abs(lat).toFixed(4) + '°' + (lat < 0 ? 'S' : 'N'));
+      lonEl.textContent = (lon === null) ? '--' : (Math.abs(lon).toFixed(4) + '°' + (lon < 0 ? 'W' : 'E'));
+    } else if (gpsState === 1) {
+      gpsEl.textContent = '搜星中 (' + sats + '星)';
+      gpsEl.className = 'gps-tag nofix';
+      latEl.textContent = '--';
+      lonEl.textContent = '--';
+    } else {
+      gpsEl.textContent = '无数据';
+      gpsEl.className = 'gps-tag nodata';
+      latEl.textContent = '--';
+      lonEl.textContent = '--';
+    }
+  }
 
   /* 超限字段标红，与下方阈值回显对应 */
   vTemp.classList.toggle('alarm',
