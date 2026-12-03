@@ -274,6 +274,55 @@ var inputsSeeded = false;
 /* 最近一帧遥测，用于本地报警原因说明 */
 var currentData = { T: null, H: null, P: null, Rain: null, ALM: null };
 
+/* GPS 补位下发：首次收到设备数据后等 60 秒再获取手机定位并下发 9,lat,lon，
+   给板载 NEO-6M 优先锁星窗口；之后每 3 分钟刷新一次；下位机真 GPS 优先，无需开关 */
+var gpsFix = null;
+var gpsTimerStarted = false;
+var gpsDelayTimer = null;
+var gpsRefreshTimer = null;
+var gpsWatchId = null;
+var GPS_FALLBACK_DELAY_MS = 60 * 1000;
+var GPS_FALLBACK_REFRESH_MS = 3 * 60 * 1000;
+
+function pushGpsFix(){
+  if (!gpsFix || !isBtConnected || !window.BluetoothBridge) return;
+  var cmd = '9,' + gpsFix.lat.toFixed(4) + ',' + gpsFix.lng.toFixed(4);
+  window.BluetoothBridge.send(cmd + '\r\n');
+  addLog('→ GPS补位下发: ' + cmd);
+}
+
+function startGpsFallback(){
+  if (!isBtConnected) return;
+  if (!navigator.geolocation) {
+    addLog('GPS补位不可用：当前环境不支持 geolocation');
+    return;
+  }
+  if (gpsFix) pushGpsFix();
+  gpsWatchId = navigator.geolocation.watchPosition(
+    function(pos){
+      var first = (gpsFix === null);
+      gpsFix = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      if (first) pushGpsFix();
+    },
+    function(err){
+      addLog('GPS补位不可用: ' + err.message);
+    },
+    { enableHighAccuracy: false, maximumAge: 30000, timeout: 20000 }
+  );
+  if (gpsRefreshTimer) clearInterval(gpsRefreshTimer);
+  gpsRefreshTimer = setInterval(pushGpsFix, GPS_FALLBACK_REFRESH_MS);
+}
+
+function stopGpsFallback(){
+  if (gpsDelayTimer) { clearTimeout(gpsDelayTimer); gpsDelayTimer = null; }
+  if (gpsRefreshTimer) { clearInterval(gpsRefreshTimer); gpsRefreshTimer = null; }
+  if (gpsWatchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(gpsWatchId);
+    gpsWatchId = null;
+  }
+  gpsTimerStarted = false;
+}
+
 /* ================================================================
  * Tab 切换
  * ================================================================ */
@@ -426,6 +475,7 @@ window.onBtDisconnected = function(){
   ['vTemp', 'vHumi', 'vRain'].forEach(function(id){
     document.getElementById(id).classList.remove('alarm');
   });
+  stopGpsFallback();
 
   addLog('连接已断开');
 };
@@ -461,6 +511,7 @@ function handleLine(line){
     return;
   }
   if (line.indexOf('CFG:') === 0) { parseConfig(line); return; }
+  if (line.indexOf('OK:9') === 0 || line.indexOf('ERR:9') === 0) { return; }
 
   parseTelemetry(line);
 };
@@ -478,6 +529,13 @@ function parseTelemetry(line){
 
   /* D/T/H 齐了才当遥测行处理，避免把模块日志误当数据 */
   if (obj.D === undefined || obj.T === undefined || obj.H === undefined) return;
+
+  /* 首次收到设备遥测：等 60 秒再启动手机定位补位下发，给 NEO-6M 留锁星窗口 */
+  if (!gpsTimerStarted) {
+    gpsTimerStarted = true;
+    addLog('已连上设备，60秒后开始GPS补位下发');
+    gpsDelayTimer = setTimeout(startGpsFallback, GPS_FALLBACK_DELAY_MS);
+  }
 
   var dt = obj.D.split(' ');
   if (dt.length >= 2) {
@@ -531,7 +589,7 @@ function parseTelemetry(line){
     var lonEl = document.getElementById('vGpsLon');
 
     if (gpsState === 2) {
-      gpsEl.textContent = '已定位 (' + sats + '星)';
+      gpsEl.textContent = (sats > 0) ? ('已定位 (' + sats + '星)') : '已定位';
       gpsEl.className = 'gps-tag fix';
       var lat = numOrNull(obj.Lat);
       var lon = numOrNull(obj.Lon);
