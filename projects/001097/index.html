@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>康复坐姿训练监测系统</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #F3F6FA;
+  --card: #FFFFFF;
+  --primary: #1976D2;
+  --ok: #2E7D32;
+  --warn: #ED6C02;
+  --alarm: #D32F2F;
+  --text: #1E293B;
+  --sub: #64748B;
+  --shadow: 0 2px 10px rgba(15,23,42,0.07);
+  --radius: 14px;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  padding: 12px;
+  padding-top: 62px;
+  padding-bottom: 28px;
+  max-width: 440px;
+  margin: 0 auto;
+}
+.topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  background: linear-gradient(135deg, #1565C0, #1E88E5);
+  color: #fff;
+  padding: 14px 16px;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow);
+}
+.card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sub);
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.connect-card { border-left: 4px solid #FB8C00; }
+.row { display: flex; gap: 8px; align-items: center; }
+select, input[type="number"] {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  font-size: 14px;
+  background: #fff;
+}
+button {
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+button:active { opacity: 0.8; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-ok { background: var(--ok); color: #fff; }
+.btn-warn { background: var(--warn); color: #fff; }
+.btn-danger { background: var(--alarm); color: #fff; }
+.btn-ghost { background: #E2E8F0; color: var(--text); }
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dot {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--alarm);
+}
+.dot.connected { background: var(--ok); }
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.metric {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+}
+.metric-label { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
+.metric-val { font-size: 24px; font-weight: 800; color: var(--text); }
+.metric-unit { font-size: 12px; color: var(--sub); margin-left: 2px; }
+.posture-banner {
+  border-radius: 12px;
+  padding: 14px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+  margin-top: 10px;
+  background: #E8F5E9;
+  color: var(--ok);
+}
+.posture-banner.alarm {
+  background: #FFEBEE;
+  color: var(--alarm);
+}
+.thresh-row {
+  display: grid;
+  grid-template-columns: 1fr 90px;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.log-box {
+  background: #0F172A;
+  color: #CBD5E1;
+  font-family: monospace;
+  font-size: 12px;
+  padding: 10px;
+  border-radius: 10px;
+  height: 110px;
+  overflow-y: auto;
+  line-height: 1.45;
+}
+</style>
+</head>
+<body>
+<div class="topbar">康复坐姿训练监测系统</div>
+
+<div class="card connect-card">
+  <div class="card-title">
+    <span>蓝牙连接 (JDY-31)</span>
+    <span class="status-badge">
+      <span id="statusDot" class="dot"></span>
+      <span id="btStatus">未连接</span>
+    </span>
+  </div>
+  <div class="row" style="margin-bottom:8px;">
+    <select id="deviceList">
+      <option value="">-- 点击扫描已配对蓝牙 --</option>
+    </select>
+  </div>
+  <div class="row">
+    <button id="btnScan" class="btn-ghost" style="flex:1" onclick="scanDevices()">扫描设备</button>
+    <button id="btnConnect" class="btn-primary" style="flex:1" onclick="connectSelected()">连接</button>
+    <button id="btnDisconnect" class="btn-danger" style="flex:1;display:none" onclick="disconnectBt()">断开</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">
+    <span>实时坐姿监测</span>
+    <span id="modeBadge" style="color:var(--primary)">模式: --</span>
+  </div>
+  <div class="grid-2">
+    <div class="metric">
+      <div class="metric-label">前后倾角 (Pitch)</div>
+      <div class="metric-val"><span id="valPitch">--</span><span class="metric-unit">°</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">左右歪斜 (Roll)</div>
+      <div class="metric-val"><span id="valRoll">--</span><span class="metric-unit">°</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">离背距离 (HC-SR04)</div>
+      <div class="metric-val"><span id="valDist">--</span><span class="metric-unit">cm</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">累计端正时长</div>
+      <div class="metric-val" style="font-size:20px;"><span id="valGood">0m00s</span></div>
+    </div>
+  </div>
+  <div id="postureBanner" class="posture-banner">等待蓝牙数据...</div>
+</div>
+
+<div class="card">
+  <div class="card-title"><span>模式与校准控制</span></div>
+  <div class="row" style="margin-bottom:8px;">
+    <button class="btn-primary" style="flex:1" onclick="sendCmd('MODE,0')">日常监测模式</button>
+    <button class="btn-ok" style="flex:1" onclick="sendCmd('MODE,1')">康复训练模式</button>
+  </div>
+  <div class="row">
+    <button class="btn-warn" style="width:100%" onclick="sendCmd('CAL')">一键校准当前坐姿为零点</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title"><span>报警阈值设置</span></div>
+  <div class="thresh-row">
+    <label for="inPitch">前后倾角阈值 (°)</label>
+    <input id="inPitch" type="number" min="5" max="45" value="15">
+  </div>
+  <div class="thresh-row">
+    <label for="inRoll">左右歪斜阈值 (°)</label>
+    <input id="inRoll" type="number" min="5" max="45" value="12">
+  </div>
+  <div class="thresh-row">
+    <label for="inDist">离背距离阈值 (cm)</label>
+    <input id="inDist" type="number" min="5" max="60" value="15">
+  </div>
+  <button class="btn-primary" style="width:100%;margin-top:4px;" onclick="applyThresholds()">下发阈值参数</button>
+</div>
+
+<div class="card">
+  <div class="card-title">
+    <span>通信日志</span>
+    <button class="btn-ghost" style="padding:4px 10px;font-size:12px;" onclick="clearLog()">清空</button>
+  </div>
+  <div id="logBox" class="log-box"></div>
+</div>
+
+<script>
+let isBtConnected = false;
+
+function addLog(msg) {
+  const box = document.getElementById('logBox');
+  const t = new Date().toLocaleTimeString();
+  const line = document.createElement('div');
+  line.textContent = '[' + t + '] ' + msg;
+  box.appendChild(line);
+  if (box.children.length > 60) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('logBox').innerHTML = '';
+}
+
+function scanDevices() {
+  if (window.BluetoothBridge) {
+    window.BluetoothBridge.getPairedDevices();
+  } else {
+    alert('请在 Android 统一入口 App 环境中运行');
+  }
+}
+
+function connectSelected() {
+  const addr = document.getElementById('deviceList').value;
+  if (!addr) { alert('请先选择已配对蓝牙设备'); return; }
+  window.BluetoothBridge.connect(addr);
+}
+
+function disconnectBt() {
+  if (window.BluetoothBridge) window.BluetoothBridge.disconnect();
+}
+
+function sendCmd(cmd) {
+  if (!isBtConnected) { alert('蓝牙未连接，请先连接设备'); return; }
+  window.BluetoothBridge.send(cmd + '\r\n');
+  addLog('TX: ' + cmd);
+}
+
+function applyThresholds() {
+  const p = parseInt(document.getElementById('inPitch').value, 10) || 15;
+  const r = parseInt(document.getElementById('inRoll').value, 10) || 12;
+  const d = parseInt(document.getElementById('inDist').value, 10) || 15;
+  sendCmd('SET,P=' + p + ',R=' + r + ',D=' + d);
+}
+
+window.onBtDeviceList = function(deviceArray) {
+  const select = document.getElementById('deviceList');
+  select.innerHTML = '';
+  if (!deviceArray || deviceArray.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = '-- 无已配对设备 --';
+    select.appendChild(opt);
+    return;
+  }
+  deviceArray.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d.address;
+    opt.textContent = d.name + ' (' + d.address + ')';
+    select.appendChild(opt);
+  });
+  addLog('扫描到 ' + deviceArray.length + ' 个蓝牙设备');
+};
+
+window.onBtConnected = function(address) {
+  isBtConnected = true;
+  document.getElementById('btStatus').textContent = '已连接';
+  document.getElementById('statusDot').classList.add('connected');
+  document.getElementById('btnScan').style.display = 'none';
+  document.getElementById('btnConnect').style.display = 'none';
+  document.getElementById('deviceList').disabled = true;
+  document.getElementById('btnDisconnect').style.display = 'block';
+  addLog('已连接: ' + address);
+};
+
+window.onBtDisconnected = function() {
+  isBtConnected = false;
+  document.getElementById('btStatus').textContent = '未连接';
+  document.getElementById('statusDot').classList.remove('connected');
+  document.getElementById('btnScan').style.display = 'block';
+  document.getElementById('btnConnect').style.display = 'block';
+  document.getElementById('deviceList').disabled = false;
+  document.getElementById('btnDisconnect').style.display = 'none';
+  addLog('蓝牙已断开');
+};
+
+window.onBtError = function(errMsg) {
+  isBtConnected = false;
+  addLog('错误: ' + errMsg);
+  window.onBtDisconnected();
+};
+
+window.onBtData = function(line) {
+  const s = (line || '').trim();
+  if (!s.startsWith('$POSTURE,')) return;
+  const parts = s.split(',');
+  if (parts.length < 7) return;
+
+  const pitch = parseFloat(parts[1]);
+  const roll  = parseFloat(parts[2]);
+  const dist  = parseFloat(parts[3]);
+  const mode  = parseInt(parts[4], 10);
+  const state = parseInt(parts[5], 10);
+  const gsec  = parseInt(parts[6], 10) || 0;
+
+  document.getElementById('valPitch').textContent = isNaN(pitch) ? '--' : pitch.toFixed(1);
+  document.getElementById('valRoll').textContent  = isNaN(roll)  ? '--' : roll.toFixed(1);
+  document.getElementById('valDist').textContent  = isNaN(dist)  ? '--' : dist.toFixed(1);
+
+  const m = Math.floor(gsec / 60);
+  const sec = gsec % 60;
+  document.getElementById('valGood').textContent = m + 'm' + String(sec).padStart(2, '0') + 's';
+
+  document.getElementById('modeBadge').textContent =
+    mode === 1 ? '模式: 康复训练' : (mode === 2 ? '模式: 阈值设置' : '模式: 日常监测');
+
+  const banner = document.getElementById('postureBanner');
+  if (state === 1) {
+    banner.textContent = '⚠ 坐姿异常：身体前倾 / 脱离靠背';
+    banner.className = 'posture-banner alarm';
+  } else if (state === 2) {
+    banner.textContent = '⚠ 坐姿异常：左右歪斜';
+    banner.className = 'posture-banner alarm';
+  } else {
+    banner.textContent = '✓ 坐姿端正正常';
+    banner.className = 'posture-banner';
+  }
+};
+</script>
+</body>
+</html>
