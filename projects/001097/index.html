@@ -94,26 +94,26 @@ button:active { opacity: 0.8; }
   background: var(--alarm);
 }
 .dot.connected { background: var(--ok); }
-.grid-2 {
+.grid-3 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
 }
 .metric {
   background: #F8FAFC;
   border: 1px solid #E2E8F0;
   border-radius: 12px;
-  padding: 12px;
+  padding: 12px 6px;
   text-align: center;
 }
 .metric-label { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
-.metric-val { font-size: 24px; font-weight: 800; color: var(--text); }
-.metric-unit { font-size: 12px; color: var(--sub); margin-left: 2px; }
+.metric-val { font-size: 21px; font-weight: 800; color: var(--text); }
+.metric-unit { font-size: 11px; color: var(--sub); margin-left: 2px; }
 .posture-banner {
   border-radius: 12px;
   padding: 14px;
   text-align: center;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   margin-top: 10px;
   background: #E8F5E9;
@@ -137,7 +137,7 @@ button:active { opacity: 0.8; }
   font-size: 12px;
   padding: 10px;
   border-radius: 10px;
-  height: 110px;
+  height: 100px;
   overflow-y: auto;
   line-height: 1.45;
 }
@@ -169,48 +169,44 @@ button:active { opacity: 0.8; }
 <div class="card">
   <div class="card-title">
     <span>实时坐姿监测</span>
-    <span id="modeBadge" style="color:var(--primary)">模式: --</span>
+    <span id="muteBadge" style="color:var(--sub)">蜂鸣器: 开启</span>
   </div>
-  <div class="grid-2">
+  <div class="grid-3">
     <div class="metric">
-      <div class="metric-label">前后倾角 (Pitch)</div>
+      <div class="metric-label">前后倾角 P</div>
       <div class="metric-val"><span id="valPitch">--</span><span class="metric-unit">°</span></div>
     </div>
     <div class="metric">
-      <div class="metric-label">左右歪斜 (Roll)</div>
+      <div class="metric-label">左右歪斜 R</div>
       <div class="metric-val"><span id="valRoll">--</span><span class="metric-unit">°</span></div>
     </div>
     <div class="metric">
-      <div class="metric-label">离背距离 (HC-SR04)</div>
+      <div class="metric-label">离背距离 D</div>
       <div class="metric-val"><span id="valDist">--</span><span class="metric-unit">cm</span></div>
-    </div>
-    <div class="metric">
-      <div class="metric-label">累计端正时长</div>
-      <div class="metric-val" style="font-size:20px;"><span id="valGood">0m00s</span></div>
     </div>
   </div>
   <div id="postureBanner" class="posture-banner">等待蓝牙数据...</div>
 </div>
 
 <div class="card">
-  <div class="card-title"><span>模式与校准控制</span></div>
-  <div class="row" style="margin-bottom:8px;">
-    <button class="btn-primary" style="flex:1" onclick="sendCmd('MODE,0')">日常监测模式</button>
-    <button class="btn-ok" style="flex:1" onclick="sendCmd('MODE,1')">康复训练模式</button>
-  </div>
+  <div class="card-title"><span>快捷控制</span></div>
   <div class="row">
-    <button class="btn-warn" style="width:100%" onclick="sendCmd('CAL')">一键校准当前坐姿为零点</button>
+    <button id="btnMute" class="btn-warn" style="flex:1" onclick="toggleMute()">报警静音</button>
+    <button class="btn-ghost" style="flex:1" onclick="sendCmd('CAL')">远程校准零点</button>
   </div>
 </div>
 
 <div class="card">
-  <div class="card-title"><span>报警阈值设置</span></div>
+  <div class="card-title">
+    <span>报警阈值设置</span>
+    <span id="curThresh" style="font-size:12px;color:var(--primary)">当前: P15 R12 D15</span>
+  </div>
   <div class="thresh-row">
-    <label for="inPitch">前后倾角阈值 (°)</label>
+    <label for="inPitch">前后倾角阈值 (±°)</label>
     <input id="inPitch" type="number" min="5" max="45" value="15">
   </div>
   <div class="thresh-row">
-    <label for="inRoll">左右歪斜阈值 (°)</label>
+    <label for="inRoll">左右歪斜阈值 (±°)</label>
     <input id="inRoll" type="number" min="5" max="45" value="12">
   </div>
   <div class="thresh-row">
@@ -230,6 +226,7 @@ button:active { opacity: 0.8; }
 
 <script>
 let isBtConnected = false;
+let isMuted = false;
 
 function addLog(msg) {
   const box = document.getElementById('logBox');
@@ -267,6 +264,10 @@ function sendCmd(cmd) {
   if (!isBtConnected) { alert('蓝牙未连接，请先连接设备'); return; }
   window.BluetoothBridge.send(cmd + '\r\n');
   addLog('TX: ' + cmd);
+}
+
+function toggleMute() {
+  sendCmd('MUTE,' + (isMuted ? '0' : '1'));
 }
 
 function applyThresholds() {
@@ -327,25 +328,28 @@ window.onBtData = function(line) {
   const s = (line || '').trim();
   if (!s.startsWith('$POSTURE,')) return;
   const parts = s.split(',');
-  if (parts.length < 7) return;
+  if (parts.length < 9) return;
 
   const pitch = parseFloat(parts[1]);
   const roll  = parseFloat(parts[2]);
   const dist  = parseFloat(parts[3]);
-  const mode  = parseInt(parts[4], 10);
-  const state = parseInt(parts[5], 10);
-  const gsec  = parseInt(parts[6], 10) || 0;
+  const state = parseInt(parts[4], 10);
+  const maxP  = parseInt(parts[5], 10);
+  const maxR  = parseInt(parts[6], 10);
+  const maxD  = parseInt(parts[7], 10);
+  const muted = parseInt(parts[8], 10) !== 0;
 
   document.getElementById('valPitch').textContent = isNaN(pitch) ? '--' : pitch.toFixed(1);
   document.getElementById('valRoll').textContent  = isNaN(roll)  ? '--' : roll.toFixed(1);
   document.getElementById('valDist').textContent  = isNaN(dist)  ? '--' : dist.toFixed(1);
 
-  const m = Math.floor(gsec / 60);
-  const sec = gsec % 60;
-  document.getElementById('valGood').textContent = m + 'm' + String(sec).padStart(2, '0') + 's';
+  if (!isNaN(maxP) && !isNaN(maxR) && !isNaN(maxD)) {
+    document.getElementById('curThresh').textContent = '当前: P' + maxP + ' R' + maxR + ' D' + maxD;
+  }
 
-  document.getElementById('modeBadge').textContent =
-    mode === 1 ? '模式: 康复训练' : (mode === 2 ? '模式: 阈值设置' : '模式: 日常监测');
+  isMuted = muted;
+  document.getElementById('muteBadge').textContent = isMuted ? '蜂鸣器: 已静音' : '蜂鸣器: 开启';
+  document.getElementById('btnMute').textContent = isMuted ? '解除静音' : '报警静音';
 
   const banner = document.getElementById('postureBanner');
   if (state === 1) {
