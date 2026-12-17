@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>智能宠物环境系统</title>
+  <script src="mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg: #F5F5F5;
+      --card: #FFFFFF;
+      --primary: #2196F3;
+      --alarm: #F44336;
+      --ok: #4CAF50;
+      --text: #212121;
+      --sub: #757575;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px;
+      font-size: 14px;
+    }
+    .container {
+      max-width: 420px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px 16px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .app-name {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .conn-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--sub);
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--alarm);
+    }
+    .dot.ok { background: var(--ok); }
+    .data-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 8px 0;
+      border-bottom: 1px solid #F0F0F0;
+    }
+    .data-row:last-child { border-bottom: none; }
+    .field-label {
+      font-size: 13px;
+      color: var(--sub);
+    }
+    .field-right {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+    .field-val {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
+    }
+    .field-val.alarm { color: var(--alarm); }
+    .field-unit {
+      font-size: 13px;
+      color: var(--sub);
+    }
+    .alarm-ok {
+      background: #E8F5E9;
+      color: var(--ok);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .alarm-item {
+      background: #FFEBEE;
+      color: var(--alarm);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .alarm-item:last-child { margin-bottom: 0; }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn {
+      min-height: 48px;
+      border: none;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 8px 10px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active {
+      opacity: 0.8;
+      transform: scale(0.98);
+    }
+    .btn.secondary {
+      background: #607D8B;
+    }
+    .btn.warn {
+      background: #FF9800;
+    }
+    .btn.off {
+      background: #9E9E9E;
+    }
+    .btn:disabled {
+      background: #E0E0E0;
+      color: #9E9E9E;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .thr-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid #F0F0F0;
+    }
+    .thr-row:last-child { border-bottom: none; }
+    .thr-label {
+      font-size: 14px;
+      color: var(--text);
+      flex: 1;
+    }
+    .thr-input {
+      width: 80px;
+      height: 40px;
+      border: 1px solid #DCDCDC;
+      border-radius: 8px;
+      padding: 0 8px;
+      font-size: 15px;
+      text-align: center;
+      color: var(--text);
+      background: #FAFAFA;
+    }
+    .thr-btn {
+      min-height: 48px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .thr-btn:active { opacity: 0.8; }
+    .log-toggle {
+      cursor: pointer;
+      user-select: none;
+      margin-bottom: 0;
+    }
+    .log-body {
+      display: none;
+      margin-top: 10px;
+      max-height: 240px;
+      overflow-y: auto;
+      background: #FAFAFA;
+      border-radius: 8px;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--sub);
+    }
+    .log-body.open { display: block; }
+    .log-line {
+      padding: 4px 0;
+      border-bottom: 1px dashed #E0E0E0;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 1. 状态栏 -->
+    <div class="card status-bar">
+      <div class="app-name">智能宠物环境系统</div>
+      <div class="conn-badge">
+        <span class="dot" id="connDot"></span>
+        <span id="connText">未连接</span>
+      </div>
+    </div>
+
+    <!-- 2. 实时数据卡 -->
+    <div class="card">
+      <div class="card-title">实时监测数据</div>
+      <div class="data-row">
+        <span class="field-label">宠物碗余粮</span>
+        <div class="field-right">
+          <span class="field-val" id="valWeight">--</span>
+          <span class="field-unit">g</span>
+        </div>
+      </div>
+      <div class="data-row">
+        <span class="field-label">累计进食量</span>
+        <div class="field-right">
+          <span class="field-val" id="valIntake">--</span>
+          <span class="field-unit">g</span>
+        </div>
+      </div>
+      <div class="data-row">
+        <span class="field-label">环境温度</span>
+        <div class="field-right">
+          <span class="field-val" id="valTemp">--</span>
+          <span class="field-unit">℃</span>
+        </div>
+      </div>
+      <div class="data-row">
+        <span class="field-label">环境湿度</span>
+        <div class="field-right">
+          <span class="field-val" id="valHumi">--</span>
+          <span class="field-unit">%RH</span>
+        </div>
+      </div>
+      <div class="data-row">
+        <span class="field-label">空气质量 (MQ-135)</span>
+        <div class="field-right">
+          <span class="field-val" id="valAir">--</span>
+          <span class="field-unit">指数</span>
+        </div>
+      </div>
+      <div class="data-row">
+        <span class="field-label">光照强度 (BH1750)</span>
+        <div class="field-right">
+          <span class="field-val" id="valLux">--</span>
+          <span class="field-unit">lx</span>
+        </div>
+      </div>
+      <div class="data-row">
+        <span class="field-label">通风风扇状态</span>
+        <div class="field-right">
+          <span class="field-val" id="valFan">--</span>
+          <span class="field-unit" id="valFanMode">--</span>
+        </div>
+      </div>
+      <div class="data-row">
+        <span class="field-label">补光 LED 状态</span>
+        <div class="field-right">
+          <span class="field-val" id="valLed">--</span>
+          <span class="field-unit" id="valLedMode">--</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 报警状态卡 -->
+    <div class="card">
+      <div class="card-title">报警与异常状态</div>
+      <div id="alarmBox">
+        <div class="alarm-ok">等待设备数据...</div>
+      </div>
+    </div>
+
+    <!-- 4. 控制卡 -->
+    <div class="card">
+      <div class="card-title">远程控制</div>
+      <div class="btn-grid">
+        <button class="btn secondary" onclick="onTare()">称重去皮</button>
+        <button class="btn secondary" onclick="onZeroIntake()">进食清零</button>
+        <button class="btn warn" id="btnFanMode" onclick="onToggleFanMode()">风扇: 自动模式</button>
+        <button class="btn" id="btnFanSwitch" onclick="onToggleFanSwitch()" disabled>风扇开关 (自动中)</button>
+        <button class="btn warn" id="btnLedMode" onclick="onToggleLedMode()">补光: 自动模式</button>
+        <button class="btn" id="btnLedSwitch" onclick="onToggleLedSwitch()" disabled>补光开关 (自动中)</button>
+      </div>
+    </div>
+
+    <!-- 5. 阈值设置卡 -->
+    <div class="card">
+      <div class="card-title">阈值设置</div>
+      <div class="thr-row">
+        <span class="thr-label">余粮下限 (g)</span>
+        <input type="number" class="thr-input" id="inThWeight" value="50">
+        <button class="thr-btn" onclick="sendThreshold('07', 'th_weight', 'inThWeight')">发送</button>
+      </div>
+      <div class="thr-row">
+        <span class="thr-label">温度上限 (℃)</span>
+        <input type="number" class="thr-input" id="inThTemp" value="32">
+        <button class="thr-btn" onclick="sendThreshold('08', 'th_temp', 'inThTemp')">发送</button>
+      </div>
+      <div class="thr-row">
+        <span class="thr-label">湿度上限 (%RH)</span>
+        <input type="number" class="thr-input" id="inThHumi" value="75">
+        <button class="thr-btn" onclick="sendThreshold('09', 'th_humi', 'inThHumi')">发送</button>
+      </div>
+      <div class="thr-row">
+        <span class="thr-label">空气质量阈值</span>
+        <input type="number" class="thr-input" id="inThAir" value="550">
+        <button class="thr-btn" onclick="sendThreshold('10', 'th_air', 'inThAir')">发送</button>
+      </div>
+      <div class="thr-row">
+        <span class="thr-label">光照下限 (lx)</span>
+        <input type="number" class="thr-input" id="inThLux" value="100">
+        <button class="thr-btn" onclick="sendThreshold('11', 'th_lux', 'inThLux')">发送</button>
+      </div>
+    </div>
+
+    <!-- 6. 日志卡（默认折叠） -->
+    <div class="card">
+      <div class="card-title log-toggle" onclick="toggleLog()">
+        <span>原始数据日志 (最近 20 条)</span>
+        <span id="logArrow">▼ 展开</span>
+      </div>
+      <div class="log-body" id="logBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const UPLOAD_TOPIC = '001099/202612/zncwhjxt/upload';
+    const CMD_TOPIC    = '001099/202612/zncwhjxt/cmd';
+
+    const currentData = {
+      weight: 0,
+      intake: 0,
+      temp: 0,
+      humi: 0,
+      air: 0,
+      lux: 0,
+      fan_state: 0,
+      fan_mode: 0,
+      led_state: 0,
+      led_mode: 0,
+      th_weight: 50,
+      th_temp: 32,
+      th_humi: 75,
+      th_air: 550,
+      th_lux: 100
+    };
+
+    let hasReceivedData = false;
+    const logs = [];
+
+    const waitingSync = {
+      th_weight: false,
+      th_temp: false,
+      th_humi: false,
+      th_air: false,
+      th_lux: false,
+      fan_mode: false,
+      fan_state: false,
+      led_mode: false,
+      led_state: false
+    };
+
+    const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+      clientId: 'webview_' + Math.random().toString(36).substr(2, 6),
+      reconnectPeriod: 3000
+    });
+
+    client.on('connect', () => {
+      document.getElementById('connDot').classList.add('ok');
+      document.getElementById('connText').textContent = '已连接';
+      client.subscribe(UPLOAD_TOPIC);
+    });
+
+    client.on('reconnect', () => {
+      document.getElementById('connDot').classList.remove('ok');
+      document.getElementById('connText').textContent = '重连中...';
+    });
+
+    client.on('offline', () => {
+      document.getElementById('connDot').classList.remove('ok');
+      document.getElementById('connText').textContent = '未连接';
+    });
+
+    client.on('close', () => {
+      document.getElementById('connDot').classList.remove('ok');
+      document.getElementById('connText').textContent = '未连接';
+    });
+
+    client.on('message', (topic, payload) => {
+      const text = payload.toString().trim();
+      addLog(text);
+      const parts = text.split(',');
+      if (parts.length < 15) return;
+
+      hasReceivedData = true;
+      currentData.weight = parseFloat(parts[0]);
+      currentData.intake = parseFloat(parts[1]);
+      currentData.temp   = parseFloat(parts[2]);
+      currentData.humi   = parseFloat(parts[3]);
+      currentData.air    = parseInt(parts[4], 10);
+      currentData.lux    = parseInt(parts[5], 10);
+
+      syncField('fan_state', parseInt(parts[6], 10));
+      syncField('fan_mode',  parseInt(parts[7], 10));
+      syncField('led_state', parseInt(parts[8], 10));
+      syncField('led_mode',  parseInt(parts[9], 10));
+
+      syncThreshold('th_weight', parseInt(parts[10], 10), 'inThWeight');
+      syncThreshold('th_temp',   parseInt(parts[11], 10), 'inThTemp');
+      syncThreshold('th_humi',   parseInt(parts[12], 10), 'inThHumi');
+      syncThreshold('th_air',    parseInt(parts[13], 10), 'inThAir');
+      syncThreshold('th_lux',    parseInt(parts[14], 10), 'inThLux');
+
+      updateUI();
+      if (!isAnySyncWaiting()) {
+        checkAlarms();
+      }
+    });
+
+    function syncField(key, incoming) {
+      if (waitingSync[key]) {
+        if (incoming === currentData[key]) {
+          waitingSync[key] = false;
+        }
+      } else {
+        currentData[key] = incoming;
+      }
+    }
+
+    function syncThreshold(key, incoming, inputId) {
+      if (waitingSync[key]) {
+        if (Math.abs(incoming - currentData[key]) < 1) {
+          waitingSync[key] = false;
+        }
+      } else {
+        currentData[key] = incoming;
+        const el = document.getElementById(inputId);
+        if (document.activeElement !== el) {
+          el.value = incoming;
+        }
+      }
+    }
+
+    function isAnySyncWaiting() {
+      return Object.keys(waitingSync).some((k) => waitingSync[k]);
+    }
+
+    function sendCmd(cmd) {
+      client.publish(CMD_TOPIC, cmd);
+    }
+
+    function onTare() {
+      sendCmd('01');
+      currentData.weight = 0;
+      updateUI();
+    }
+
+    function onZeroIntake() {
+      sendCmd('02');
+      currentData.intake = 0;
+      updateUI();
+    }
+
+    function onToggleFanMode() {
+      const next = currentData.fan_mode === 0 ? 1 : 0;
+      currentData.fan_mode = next;
+      waitingSync.fan_mode = true;
+      sendCmd('03,' + next);
+      updateUI();
+    }
+
+    function onToggleFanSwitch() {
+      if (currentData.fan_mode !== 1) return;
+      const next = currentData.fan_state === 0 ? 1 : 0;
+      currentData.fan_state = next;
+      waitingSync.fan_state = true;
+      sendCmd('04,' + next);
+      updateUI();
+    }
+
+    function onToggleLedMode() {
+      const next = currentData.led_mode === 0 ? 1 : 0;
+      currentData.led_mode = next;
+      waitingSync.led_mode = true;
+      sendCmd('05,' + next);
+      updateUI();
+    }
+
+    function onToggleLedSwitch() {
+      if (currentData.led_mode !== 1) return;
+      const next = currentData.led_state === 0 ? 1 : 0;
+      currentData.led_state = next;
+      waitingSync.led_state = true;
+      sendCmd('06,' + next);
+      updateUI();
+    }
+
+    function sendThreshold(code, key, inputId) {
+      const val = parseInt(document.getElementById(inputId).value, 10);
+      if (isNaN(val)) return;
+      currentData[key] = val;
+      waitingSync[key] = true;
+      sendCmd(code + ',' + val);
+      updateUI();
+      checkAlarms();
+    }
+
+    function updateUI() {
+      if (!hasReceivedData) return;
+
+      const wAlarm = currentData.weight < currentData.th_weight;
+      const tAlarm = currentData.temp > currentData.th_temp;
+      const hAlarm = currentData.humi > currentData.th_humi;
+      const aAlarm = currentData.air > currentData.th_air;
+      const lAlarm = currentData.lux < currentData.th_lux;
+
+      setMetric('valWeight', currentData.weight.toFixed(1), wAlarm);
+      setMetric('valIntake', currentData.intake.toFixed(1), false);
+      setMetric('valTemp',   currentData.temp.toFixed(1),   tAlarm);
+      setMetric('valHumi',   currentData.humi.toFixed(1),   hAlarm);
+      setMetric('valAir',    currentData.air,               aAlarm);
+      setMetric('valLux',    currentData.lux,               lAlarm);
+
+      document.getElementById('valFan').textContent = currentData.fan_state === 1 ? '开启' : '关闭';
+      document.getElementById('valFanMode').textContent = currentData.fan_mode === 0 ? '(自动)' : '(手动)';
+      document.getElementById('valLed').textContent = currentData.led_state === 1 ? '开启' : '关闭';
+      document.getElementById('valLedMode').textContent = currentData.led_mode === 0 ? '(自动)' : '(手动)';
+
+      const btnFanMode = document.getElementById('btnFanMode');
+      const btnFanSw   = document.getElementById('btnFanSwitch');
+      btnFanMode.textContent = currentData.fan_mode === 0 ? '风扇: 自动模式' : '风扇: 手动模式';
+      btnFanSw.disabled = currentData.fan_mode !== 1;
+      btnFanSw.textContent = currentData.fan_mode !== 1
+        ? '风扇开关 (自动中)'
+        : (currentData.fan_state === 1 ? '关闭风扇' : '开启风扇');
+      btnFanSw.className = 'btn ' + (currentData.fan_state === 1 ? 'off' : '');
+
+      const btnLedMode = document.getElementById('btnLedMode');
+      const btnLedSw   = document.getElementById('btnLedSwitch');
+      btnLedMode.textContent = currentData.led_mode === 0 ? '补光: 自动模式' : '补光: 手动模式';
+      btnLedSw.disabled = currentData.led_mode !== 1;
+      btnLedSw.textContent = currentData.led_mode !== 1
+        ? '补光开关 (自动中)'
+        : (currentData.led_state === 1 ? '关闭补光' : '开启补光');
+      btnLedSw.className = 'btn ' + (currentData.led_state === 1 ? 'off' : '');
+    }
+
+    function setMetric(id, text, isAlarm) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      if (isAlarm) {
+        el.classList.add('alarm');
+      } else {
+        el.classList.remove('alarm');
+      }
+    }
+
+    function checkAlarms() {
+      if (!hasReceivedData) return;
+      const alarms = [];
+      if (currentData.weight < currentData.th_weight) {
+        alarms.push('余粮不足，请及时投喂');
+      }
+      if (currentData.temp > currentData.th_temp) {
+        alarms.push('环境温度过高');
+      }
+      if (currentData.humi > currentData.th_humi) {
+        alarms.push('环境湿度过高');
+      }
+      if (currentData.air > currentData.th_air) {
+        alarms.push('空气质量超标（已联动/需通风）');
+      }
+      if (currentData.lux < currentData.th_lux) {
+        alarms.push('环境光线偏暗（已触发/需补光）');
+      }
+
+      const box = document.getElementById('alarmBox');
+      if (alarms.length === 0) {
+        box.innerHTML = '<div class="alarm-ok">运行正常 ✓</div>';
+      } else {
+        box.innerHTML = alarms.map((msg) => '<div class="alarm-item">⚠ ' + msg + '</div>').join('');
+      }
+    }
+
+    function addLog(msg) {
+      const now = new Date();
+      const ts = now.toTimeString().slice(0, 8);
+      logs.unshift('[' + ts + '] ' + msg);
+      if (logs.length > 20) logs.pop();
+      document.getElementById('logBody').innerHTML =
+        logs.map((line) => '<div class="log-line">' + line + '</div>').join('');
+    }
+
+    function toggleLog() {
+      const body = document.getElementById('logBody');
+      const arrow = document.getElementById('logArrow');
+      const open = body.classList.toggle('open');
+      arrow.textContent = open ? '▲ 收起' : '▼ 展开';
+    }
+  </script>
+</body>
+</html>
