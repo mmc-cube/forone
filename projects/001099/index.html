@@ -154,26 +154,60 @@
     .btn.full {
       grid-column: span 2;
     }
+    .thr-subhead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      margin-bottom: 6px;
+      background: #F5F7FA;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--sub);
+    }
     .thr-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 8px 0;
+      gap: 10px;
+      padding: 10px 0;
       border-bottom: 1px solid #F0F0F0;
     }
     .thr-row:last-child { border-bottom: none; }
+    .thr-cur-box {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 10px;
+      background: #F7FAFF;
+      border: 1px solid #E3EEF9;
+      border-radius: 8px;
+    }
     .thr-label {
       font-size: 14px;
+      font-weight: 600;
       color: var(--text);
-      flex: 1;
+    }
+    .thr-cur-val {
+      font-size: 14px;
+      font-weight: 700;
+      color: #1565C0;
+    }
+    .thr-send-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
     }
     .thr-input {
-      width: 80px;
-      height: 40px;
+      width: 74px;
+      height: 48px;
       border: 1px solid #DCDCDC;
       border-radius: 8px;
-      padding: 0 8px;
+      padding: 0 6px;
       font-size: 15px;
       text-align: center;
       color: var(--text);
@@ -308,33 +342,62 @@
       </div>
     </div>
 
-    <!-- 5. 阈值设置卡 -->
+    <!-- 5. 阈值显示与下发卡 -->
     <div class="card">
-      <div class="card-title">阈值设置</div>
-      <div class="thr-row">
-        <span class="thr-label">余粮下限 (g)</span>
-        <input type="number" class="thr-input" id="inThWeight" value="50">
-        <button class="thr-btn" onclick="sendThreshold('07', 'th_weight', 'inThWeight')">发送</button>
+      <div class="card-title">阈值显示与下发</div>
+      <div class="thr-subhead">
+        <span>左侧：下位机当前阈值</span>
+        <span>右侧：修改并下发</span>
       </div>
       <div class="thr-row">
-        <span class="thr-label">温度上限 (℃)</span>
-        <input type="number" class="thr-input" id="inThTemp" value="32">
-        <button class="thr-btn" onclick="sendThreshold('08', 'th_temp', 'inThTemp')">发送</button>
+        <div class="thr-cur-box">
+          <span class="thr-label">余粮下限</span>
+          <span class="thr-cur-val" id="curThWeight">当前: -- g</span>
+        </div>
+        <div class="thr-send-box">
+          <input type="number" class="thr-input" id="inThWeight" value="50" aria-label="余粮下限阈值输入">
+          <button class="thr-btn" onclick="sendThreshold('07', 'inThWeight')">下发</button>
+        </div>
       </div>
       <div class="thr-row">
-        <span class="thr-label">湿度上限 (%RH)</span>
-        <input type="number" class="thr-input" id="inThHumi" value="75">
-        <button class="thr-btn" onclick="sendThreshold('09', 'th_humi', 'inThHumi')">发送</button>
+        <div class="thr-cur-box">
+          <span class="thr-label">温度上限</span>
+          <span class="thr-cur-val" id="curThTemp">当前: -- ℃</span>
+        </div>
+        <div class="thr-send-box">
+          <input type="number" class="thr-input" id="inThTemp" value="32" aria-label="温度上限阈值输入">
+          <button class="thr-btn" onclick="sendThreshold('08', 'inThTemp')">下发</button>
+        </div>
       </div>
       <div class="thr-row">
-        <span class="thr-label">空气质量阈值</span>
-        <input type="number" class="thr-input" id="inThAir" value="550">
-        <button class="thr-btn" onclick="sendThreshold('10', 'th_air', 'inThAir')">发送</button>
+        <div class="thr-cur-box">
+          <span class="thr-label">湿度上限</span>
+          <span class="thr-cur-val" id="curThHumi">当前: -- %RH</span>
+        </div>
+        <div class="thr-send-box">
+          <input type="number" class="thr-input" id="inThHumi" value="75" aria-label="湿度上限阈值输入">
+          <button class="thr-btn" onclick="sendThreshold('09', 'inThHumi')">下发</button>
+        </div>
       </div>
       <div class="thr-row">
-        <span class="thr-label">光照下限 (lx)</span>
-        <input type="number" class="thr-input" id="inThLux" value="40">
-        <button class="thr-btn" onclick="sendThreshold('11', 'th_lux', 'inThLux')">发送</button>
+        <div class="thr-cur-box">
+          <span class="thr-label">空气质量阈值</span>
+          <span class="thr-cur-val" id="curThAir">当前: --</span>
+        </div>
+        <div class="thr-send-box">
+          <input type="number" class="thr-input" id="inThAir" value="550" aria-label="空气质量阈值输入">
+          <button class="thr-btn" onclick="sendThreshold('10', 'inThAir')">下发</button>
+        </div>
+      </div>
+      <div class="thr-row">
+        <div class="thr-cur-box">
+          <span class="thr-label">光照下限</span>
+          <span class="thr-cur-val" id="curThLux">当前: -- lx</span>
+        </div>
+        <div class="thr-send-box">
+          <input type="number" class="thr-input" id="inThLux" value="40" aria-label="光照下限阈值输入">
+          <button class="thr-btn" onclick="sendThreshold('11', 'inThLux')">下发</button>
+        </div>
       </div>
     </div>
 
@@ -374,11 +437,6 @@
     const logs = [];
 
     const waitingSync = {
-      th_weight: false,
-      th_temp: false,
-      th_humi: false,
-      th_air: false,
-      th_lux: false,
       fan_mode: false,
       fan_state: false,
       led_mode: false,
@@ -430,11 +488,11 @@
       syncField('led_state', parseInt(parts[8], 10));
       syncField('led_mode',  parseInt(parts[9], 10));
 
-      syncThreshold('th_weight', parseInt(parts[10], 10), 'inThWeight');
-      syncThreshold('th_temp',   parseInt(parts[11], 10), 'inThTemp');
-      syncThreshold('th_humi',   parseInt(parts[12], 10), 'inThHumi');
-      syncThreshold('th_air',    parseInt(parts[13], 10), 'inThAir');
-      syncThreshold('th_lux',    parseInt(parts[14], 10), 'inThLux');
+      currentData.th_weight = parseInt(parts[10], 10);
+      currentData.th_temp   = parseInt(parts[11], 10);
+      currentData.th_humi   = parseInt(parts[12], 10);
+      currentData.th_air    = parseInt(parts[13], 10);
+      currentData.th_lux    = parseInt(parts[14], 10);
 
       updateUI();
       if (!isAnySyncWaiting()) {
@@ -449,20 +507,6 @@
         }
       } else {
         currentData[key] = incoming;
-      }
-    }
-
-    function syncThreshold(key, incoming, inputId) {
-      if (waitingSync[key]) {
-        if (Math.abs(incoming - currentData[key]) < 1) {
-          waitingSync[key] = false;
-        }
-      } else {
-        currentData[key] = incoming;
-        const el = document.getElementById(inputId);
-        if (document.activeElement !== el) {
-          el.value = incoming;
-        }
       }
     }
 
@@ -514,14 +558,10 @@
       updateUI();
     }
 
-    function sendThreshold(code, key, inputId) {
+    function sendThreshold(code, inputId) {
       const val = parseInt(document.getElementById(inputId).value, 10);
       if (isNaN(val)) return;
-      currentData[key] = val;
-      waitingSync[key] = true;
       sendCmd(code + ',' + val);
-      updateUI();
-      checkAlarms();
     }
 
     function updateUI() {
@@ -539,6 +579,12 @@
       setMetric('valHumi',   currentData.humi.toFixed(1),   hAlarm);
       setMetric('valAir',    currentData.air,               aAlarm);
       setMetric('valLux',    currentData.lux,               lAlarm);
+
+      document.getElementById('curThWeight').textContent = '当前: ' + currentData.th_weight + ' g';
+      document.getElementById('curThTemp').textContent   = '当前: ' + currentData.th_temp + ' ℃';
+      document.getElementById('curThHumi').textContent   = '当前: ' + currentData.th_humi + ' %RH';
+      document.getElementById('curThAir').textContent    = '当前: ' + currentData.th_air;
+      document.getElementById('curThLux').textContent    = '当前: ' + currentData.th_lux + ' lx';
 
       document.getElementById('valFan').textContent = currentData.fan_state === 1 ? '开启' : '关闭';
       document.getElementById('valFanMode').textContent = currentData.fan_mode === 0 ? '(自动)' : '(手动)';
