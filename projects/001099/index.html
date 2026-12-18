@@ -331,7 +331,7 @@
       </div>
       <div class="thr-row">
         <span class="thr-label">光照下限 (lx)</span>
-        <input type="number" class="thr-input" id="inThLux" value="100">
+        <input type="number" class="thr-input" id="inThLux" value="40">
         <button class="thr-btn" onclick="sendThreshold('11', 'th_lux', 'inThLux')">发送</button>
       </div>
     </div>
@@ -365,7 +365,7 @@
       th_temp: 32,
       th_humi: 75,
       th_air: 550,
-      th_lux: 100
+      th_lux: 40
     };
 
     let hasReceivedData = false;
@@ -416,8 +416,8 @@
       if (parts.length < 15) return;
 
       hasReceivedData = true;
-      currentData.weight = parseFloat(parts[0]);
-      currentData.intake = parseFloat(parts[1]);
+      currentData.weight = Math.max(0, parseFloat(parts[0]) || 0);
+      currentData.intake = Math.max(0, parseFloat(parts[1]) || 0);
       currentData.temp   = parseFloat(parts[2]);
       currentData.humi   = parseFloat(parts[3]);
       currentData.air    = parseInt(parts[4], 10);
@@ -610,8 +610,10 @@
       const ts = now.toTimeString().slice(0, 8);
       logs.unshift('[' + ts + '] ' + msg);
       if (logs.length > 20) logs.pop();
-      document.getElementById('logBody').innerHTML =
-        logs.map((line) => '<div class="log-line">' + line + '</div>').join('');
+      const body = document.getElementById('logBody');
+      if (body.classList.contains('open')) {
+        body.innerHTML = logs.map((line) => '<div class="log-line">' + line + '</div>').join('');
+      }
     }
 
     function toggleLog() {
@@ -619,6 +621,9 @@
       const arrow = document.getElementById('logArrow');
       const open = body.classList.toggle('open');
       arrow.textContent = open ? '▲ 收起' : '▼ 展开';
+      if (open) {
+        body.innerHTML = logs.map((line) => '<div class="log-line">' + line + '</div>').join('');
+      }
     }
   </script>
 </body>
