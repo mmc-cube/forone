@@ -266,7 +266,7 @@ button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
 <div class="card">
   <div class="card-title">
     <span>土壤湿度浇水阈值</span>
-    <span id="curThText" style="font-size:12px;color:var(--primary)">当前: 35% (停泵: 40%)</span>
+    <span id="curThText" style="font-size:12px;color:var(--primary)">当前: 35%</span>
   </div>
   <div class="th-controls">
     <button class="btn-ghost" onclick="stepTh(-5)">-5</button>
@@ -274,7 +274,7 @@ button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
     <button class="btn-ghost" onclick="stepTh(5)">+5</button>
     <button class="btn-primary" onclick="applyThreshold()">发送</button>
   </div>
-  <div class="ctrl-hint">设置范围 10% ~ 90%，低于下限自动开泵，高于下限 +5% 自动停泵</div>
+  <div class="ctrl-hint">设置范围 10% ~ 90%，低于阈值自动开泵，达到或高于阈值自动停泵</div>
 </div>
 
 <!-- 5. 通信日志卡（默认折叠） -->
@@ -292,6 +292,7 @@ button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
 let isBtConnected = false;
 let logOpen = false;
 let rxBuffer = '';
+let thInputInitialized = false;
 
 const state = {
   soil: null,
@@ -437,8 +438,7 @@ function renderUI() {
     ? '当前处于手动模式，可直接远程开启或关闭水泵'
     : '提示：自动模式下水泵由湿度阈值自动控制，切至手动模式可远程启停';
 
-  const stopTh = Math.min(100, state.th + 5);
-  document.getElementById('curThText').textContent = '当前: ' + state.th + '% (停泵: ' + stopTh + '%)';
+  document.getElementById('curThText').textContent = '当前: ' + state.th + '%';
 
   const banner = document.getElementById('alarmBanner');
   if (state.soil === null) {
@@ -509,14 +509,14 @@ function parseFrame(line) {
         if (incomingTh === syncLock.th.target || now > syncLock.th.until) {
           syncLock.th.active = false;
           state.th = incomingTh;
-          document.getElementById('inTh').value = incomingTh;
         }
       } else {
-        const inp = document.getElementById('inTh');
         state.th = incomingTh;
-        if (document.activeElement !== inp) {
-          inp.value = incomingTh;
-        }
+      }
+      /* 输入框只在首次收到设备数据时同步一次，之后绝不被回传帧覆盖，避免打断用户调值 */
+      if (!thInputInitialized) {
+        document.getElementById('inTh').value = incomingTh;
+        thInputInitialized = true;
       }
     }
   }
@@ -549,6 +549,7 @@ window.onBtDeviceList = function(deviceArray) {
 window.onBtConnected = function(address) {
   isBtConnected = true;
   rxBuffer = '';
+  thInputInitialized = false;
   document.getElementById('btStatus').textContent = '已连接';
   document.getElementById('statusDot').classList.add('connected');
   document.getElementById('btnScan').style.display = 'none';
