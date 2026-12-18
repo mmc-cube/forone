@@ -231,7 +231,7 @@ button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
     </div>
     <div class="metric">
       <div class="metric-label">环境温度</div>
-      <div class="metric-val"><span id="valTemp">--</span><span class="metric-unit">℃</span></div>
+      <div class="metric-val" id="valTempBox"><span id="valTemp">--</span><span class="metric-unit">℃</span></div>
     </div>
     <div class="metric">
       <div class="metric-label">环境湿度</div>
@@ -262,7 +262,7 @@ button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
   <div id="pumpHint" class="ctrl-hint">提示：自动模式下水泵由湿度阈值自动控制，切至手动模式可远程启停</div>
 </div>
 
-<!-- 4. 湿度阈值设置卡 -->
+<!-- 4. 湿度与温度阈值设置卡 -->
 <div class="card">
   <div class="card-title">
     <span>土壤湿度浇水阈值</span>
@@ -275,6 +275,18 @@ button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
     <button class="btn-primary" onclick="applyThreshold()">发送</button>
   </div>
   <div class="ctrl-hint">设置范围 10% ~ 90%，低于阈值自动开泵，达到或高于阈值自动停泵</div>
+
+  <div class="card-title" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+    <span>温度声光报警阈值</span>
+    <span id="curTthText" style="font-size:12px;color:var(--warn)">当前: 30℃</span>
+  </div>
+  <div class="th-controls">
+    <button class="btn-ghost" onclick="stepTth(-1)">-1</button>
+    <input id="inTth" type="number" min="10" max="60" step="1" value="30">
+    <button class="btn-ghost" onclick="stepTth(1)">+1</button>
+    <button class="btn-warn" onclick="applyTempThreshold()">发送</button>
+  </div>
+  <div class="ctrl-hint">设置范围 10℃ ~ 60℃，温度 ≥ 阈值时蜂鸣器鸣响 + 红灯闪烁报警</div>
 </div>
 
 <!-- 5. 通信日志卡（默认折叠） -->
@@ -293,6 +305,7 @@ let isBtConnected = false;
 let logOpen = false;
 let rxBuffer = '';
 let thInputInitialized = false;
+let tthInputInitialized = false;
 
 const state = {
   soil: null,
@@ -300,6 +313,7 @@ const state = {
   humi: null,
   lux: null,
   th: 35,
+  tth: 30,
   mode: 'AUTO',
   pump: 0,
   alm: 0
@@ -309,7 +323,8 @@ const state = {
 const syncLock = {
   mode: { active: false, target: null, until: 0 },
   pump: { active: false, target: null, until: 0 },
-  th:   { active: false, target: null, until: 0 }
+  th:   { active: false, target: null, until: 0 },
+  tth:  { active: false, target: null, until: 0 }
 };
 
 function addLog(msg) {
@@ -409,6 +424,28 @@ function applyThreshold() {
   renderUI();
 }
 
+function stepTth(delta) {
+  const inp = document.getElementById('inTth');
+  let val = parseInt(inp.value, 10);
+  if (isNaN(val)) val = state.tth || 30;
+  val = Math.max(10, Math.min(60, val + delta));
+  inp.value = val;
+}
+
+function applyTempThreshold() {
+  const inp = document.getElementById('inTth');
+  let val = parseInt(inp.value, 10);
+  if (isNaN(val) || val < 10 || val > 60) {
+    alert('温度报警阈值范围为 10℃ ~ 60℃');
+    inp.value = state.tth;
+    return;
+  }
+  if (!sendRaw('TTH:' + val)) return;
+  state.tth = val;
+  lockField('tth', val);
+  renderUI();
+}
+
 function renderUI() {
   const soilEl = document.getElementById('valSoil');
   const soilBox = document.getElementById('valSoilBox');
@@ -417,6 +454,8 @@ function renderUI() {
   soilBox.classList.toggle('alarm', soilLow);
 
   document.getElementById('valTemp').textContent = state.temp === null ? '--' : state.temp;
+  const tempHigh = state.temp !== null && state.temp >= state.tth;
+  document.getElementById('valTempBox').classList.toggle('alarm', tempHigh);
   document.getElementById('valHumi').textContent = state.humi === null ? '--' : state.humi;
   document.getElementById('valLux').textContent  = state.lux  === null ? '--' : state.lux;
 
@@ -439,13 +478,15 @@ function renderUI() {
     : '提示：自动模式下水泵由湿度阈值自动控制，切至手动模式可远程启停';
 
   document.getElementById('curThText').textContent = '当前: ' + state.th + '%';
+  document.getElementById('curTthText').textContent = '当前: ' + state.tth + '℃';
 
   const banner = document.getElementById('alarmBanner');
   if (state.soil === null) {
     banner.textContent = '等待蓝牙上报数据...';
     banner.className = 'alarm-banner';
-  } else if (state.alm) {
+  } else if (state.alm || tempHigh) {
     const reasons = [];
+    if (tempHigh) reasons.push('温度超标(' + state.temp + '℃ ≥ ' + state.tth + '℃)');
     if (state.soil < 20) reasons.push('土壤过干(<20%)');
     if (reasons.length === 0) reasons.push('浇水超时或传感器异常');
     banner.textContent = '⚠ 系统告警：' + reasons.join(' / ');
@@ -521,6 +562,24 @@ function parseFrame(line) {
     }
   }
 
+  if (kv.TTH !== undefined) {
+    const incomingTth = parseInt(kv.TTH, 10);
+    if (!isNaN(incomingTth)) {
+      if (syncLock.tth.active) {
+        if (incomingTth === syncLock.tth.target || now > syncLock.tth.until) {
+          syncLock.tth.active = false;
+          state.tth = incomingTth;
+        }
+      } else {
+        state.tth = incomingTth;
+      }
+      if (!tthInputInitialized) {
+        document.getElementById('inTth').value = incomingTth;
+        tthInputInitialized = true;
+      }
+    }
+  }
+
   document.getElementById('lastUpdate').textContent = '更新: ' + new Date().toLocaleTimeString();
   renderUI();
 }
@@ -550,6 +609,7 @@ window.onBtConnected = function(address) {
   isBtConnected = true;
   rxBuffer = '';
   thInputInitialized = false;
+  tthInputInitialized = false;
   document.getElementById('btStatus').textContent = '已连接';
   document.getElementById('statusDot').classList.add('connected');
   document.getElementById('btnScan').style.display = 'none';
