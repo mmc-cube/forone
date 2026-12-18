@@ -151,6 +151,9 @@
       cursor: not-allowed;
       transform: none;
     }
+    .btn.full {
+      grid-column: span 2;
+    }
     .thr-row {
       display: flex;
       align-items: center;
@@ -297,8 +300,7 @@
     <div class="card">
       <div class="card-title">远程控制</div>
       <div class="btn-grid">
-        <button class="btn secondary" onclick="onTare()">称重去皮</button>
-        <button class="btn secondary" onclick="onZeroIntake()">进食清零</button>
+        <button class="btn secondary full" onclick="onZeroIntake()">进食清零</button>
         <button class="btn warn" id="btnFanMode" onclick="onToggleFanMode()">风扇: 自动模式</button>
         <button class="btn" id="btnFanSwitch" onclick="onToggleFanSwitch()" disabled>风扇开关 (自动中)</button>
         <button class="btn warn" id="btnLedMode" onclick="onToggleLedMode()">补光: 自动模式</button>
@@ -470,12 +472,6 @@
 
     function sendCmd(cmd) {
       client.publish(CMD_TOPIC, cmd);
-    }
-
-    function onTare() {
-      sendCmd('01');
-      currentData.weight = 0;
-      updateUI();
     }
 
     function onZeroIntake() {
