@@ -527,9 +527,9 @@
     <div class="card">
         <div class="card-title">
             <span>远程控制</span>
-            <span class="card-subtitle">立即同步至床头设备</span>
+            <span class="card-subtitle">与设备 KEY3 功能一致</span>
         </div>
-        <button id="btnReset" class="ctrl-btn" type="button">清零本次睡眠统计（开启新一轮）</button>
+        <button id="btnReset" class="ctrl-btn" type="button">结束本次睡眠 / 开启新一轮</button>
     </div>
 
     <!-- 5. 阈值设置卡 -->
@@ -868,23 +868,17 @@
         return true;
     }
 
-    // 控制按钮：01 清零本次睡眠统计
+    // 控制按钮：01 与下位机 KEY3 一致（结束本次睡眠结算评分 / 再点开启新一轮）
     $('btnReset').addEventListener('click', () => {
         if (!sendCmd('01')) return;
-        waitingSync.reset = true;
-        setSyncTimeout('reset');
-        state.bed_mins = 0;
-        state.move_cnt = 0;
-        updateUI();
-        renderAlarms(computeAlarms());
 
         const btn = $('btnReset');
         btn.classList.add('feedback');
-        btn.textContent = '已发送清零指令 ✓';
-        showToast('已发送清零睡眠统计指令');
+        btn.textContent = '指令已发送 ✓';
+        showToast('已触发结束睡眠 / 开启新一轮');
         setTimeout(() => {
             btn.classList.remove('feedback');
-            btn.textContent = '清零本次睡眠统计（开启新一轮）';
+            btn.textContent = '结束本次睡眠 / 开启新一轮';
         }, 1200);
     });
 
