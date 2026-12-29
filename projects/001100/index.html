@@ -675,13 +675,9 @@
         }
         if (state.temp > state.temp_h) {
             alarms.push(`卧室温度过高（当前 ${state.temp.toFixed(1)}℃ > 上限 ${state.temp_h}℃）`);
-        } else if (state.temp > 0 && state.temp < 18) {
-            alarms.push(`卧室温度偏低（当前 ${state.temp.toFixed(1)}℃ < 18.0℃）`);
         }
         if (state.humi > state.humi_h) {
             alarms.push(`卧室湿度过高（当前 ${state.humi.toFixed(1)}% > 上限 ${state.humi_h}%）`);
-        } else if (state.humi > 0 && state.humi < 35) {
-            alarms.push(`卧室空气偏干（当前 ${state.humi.toFixed(1)}% < 35.0%）`);
         }
         if (state.hr > 0 && (state.hr < 50 || state.hr > 100)) {
             alarms.push(`指测心率异常（当前 ${state.hr} bpm，参考范围 50~100 bpm）`);
@@ -734,11 +730,11 @@
 
         const tempEl = $('valTemp');
         tempEl.textContent = state.temp.toFixed(1);
-        tempEl.classList.toggle('alarm', state.temp > state.temp_h || (state.temp > 0 && state.temp < 18));
+        tempEl.classList.toggle('alarm', state.temp > state.temp_h);
 
         const humiEl = $('valHumi');
         humiEl.textContent = state.humi.toFixed(1);
-        humiEl.classList.toggle('alarm', state.humi > state.humi_h || (state.humi > 0 && state.humi < 35));
+        humiEl.classList.toggle('alarm', state.humi > state.humi_h);
 
         const hrEl = $('valHr');
         hrEl.textContent = state.hr > 0 ? String(state.hr) : '--';
