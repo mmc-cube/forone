@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>床头智能睡眠监测系统</title>
+    <style>
+        :root {
+            --bg: #F5F5F5;
+            --card: #FFFFFF;
+            --primary: #2196F3;
+            --primary-dark: #1976D2;
+            --alarm: #F44336;
+            --alarm-bg: #FFEBEE;
+            --ok: #4CAF50;
+            --ok-bg: #E8F5E9;
+            --warn: #FF9800;
+            --warn-bg: #FFF3E0;
+            --text: #212121;
+            --sub: #757575;
+            --border: #EEEEEE;
+            --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            --radius: 12px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 12px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 420px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-bottom: 20px;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 14px 16px;
+        }
+
+        .card-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .card-subtitle {
+            font-size: 12px;
+            font-weight: 400;
+            color: var(--sub);
+        }
+
+        /* 1. 状态栏 */
+        .status-card {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .status-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .app-title {
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .status-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .conn-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--sub);
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--alarm);
+            display: inline-block;
+        }
+
+        .dot.connected {
+            background: var(--ok);
+            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.2);
+        }
+
+        .bed-badge {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #ECEFF1;
+            color: var(--sub);
+        }
+
+        .bed-badge.in-bed {
+            background: #E3F2FD;
+            color: var(--primary-dark);
+        }
+
+        /* 睡眠评分头部条（位于实时数据卡顶部） */
+        .score-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #F8FAFC;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+        }
+
+        .score-left {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .score-num {
+            font-size: 36px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--primary);
+        }
+
+        .score-unit {
+            font-size: 13px;
+            color: var(--sub);
+        }
+
+        .score-right {
+            text-align: right;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+        }
+
+        .level-tag {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #ECEFF1;
+            color: var(--sub);
+        }
+
+        .level-tag.lv-1 { background: var(--ok-bg); color: #2E7D32; }
+        .level-tag.lv-2 { background: #E3F2FD; color: #1565C0; }
+        .level-tag.lv-3 { background: var(--warn-bg); color: #E65100; }
+        .level-tag.lv-4 { background: var(--alarm-bg); color: #C62828; }
+
+        .advice-text {
+            font-size: 12px;
+            color: var(--sub);
+        }
+
+        /* 2. 实时数据卡 */
+        .data-list {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .data-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            padding: 9px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .data-row:last-child {
+            border-bottom: none;
+            padding-bottom: 2px;
+        }
+
+        .data-label {
+            font-size: 13px;
+            color: var(--sub);
+        }
+
+        .data-value-wrap {
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+        }
+
+        .data-value {
+            font-size: 28px;
+            font-weight: 700;
+            line-height: 1.1;
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .data-value.alarm {
+            color: var(--alarm);
+        }
+
+        .data-unit {
+            font-size: 13px;
+            color: var(--sub);
+        }
+
+        /* 3. 报警状态卡 */
+        .alarm-ok {
+            background: var(--ok-bg);
+            color: #2E7D32;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 12px 14px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .alarm-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .alarm-item {
+            background: var(--alarm-bg);
+            color: #C62828;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border-left: 4px solid var(--alarm);
+        }
+
+        /* 4. 控制卡 */
+        .ctrl-btn {
+            width: 100%;
+            min-height: 48px;
+            border: none;
+            border-radius: 8px;
+            background: var(--primary);
+            color: #FFFFFF;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+        }
+
+        .ctrl-btn:active {
+            background: var(--primary-dark);
+            transform: scale(0.985);
+        }
+
+        .ctrl-btn.feedback {
+            background: var(--ok);
+        }
+
+        /* 5. 阈值设置卡 */
+        .th-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .th-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .th-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .th-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .th-cur {
+            font-size: 12px;
+            color: var(--sub);
+        }
+
+        .th-input {
+            width: 80px;
+            height: 40px;
+            border: 1px solid #CFD8DC;
+            border-radius: 8px;
+            padding: 0 10px;
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text);
+            text-align: center;
+            outline: none;
+        }
+
+        .th-input:focus {
+            border-color: var(--primary);
+        }
+
+        .th-send-btn {
+            min-width: 68px;
+            height: 40px;
+            border: none;
+            border-radius: 8px;
+            background: var(--primary);
+            color: #FFFFFF;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+        }
+
+        .th-send-btn:active {
+            background: var(--primary-dark);
+            transform: scale(0.97);
+        }
+
+        .th-send-btn.sent {
+            background: var(--ok);
+        }
+
+        /* 6. 日志卡（默认折叠） */
+        .log-header {
+            cursor: pointer;
+            user-select: none;
+            margin-bottom: 0;
+        }
+
+        .log-toggle-hint {
+            font-size: 12px;
+            color: var(--primary);
+            font-weight: 500;
+        }
+
+        .log-body {
+            display: none;
+            margin-top: 10px;
+            max-height: 220px;
+            overflow-y: auto;
+            background: #FAFAFA;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            color: #424242;
+            line-height: 1.5;
+        }
+
+        .log-body.open {
+            display: block;
+        }
+
+        .log-line {
+            padding: 3px 0;
+            border-bottom: 1px dashed #E0E0E0;
+            word-break: break-all;
+        }
+
+        .log-line:last-child {
+            border-bottom: none;
+        }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 24px;
+            transform: translateX(-50%) translateY(20px);
+            background: rgba(33, 33, 33, 0.9);
+            color: #FFFFFF;
+            font-size: 13px;
+            padding: 9px 16px;
+            border-radius: 999px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s, transform 0.2s;
+            z-index: 99;
+            white-space: nowrap;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- 1. 状态栏 -->
+    <div class="card status-card">
+        <div class="status-top">
+            <div class="app-title">床头智能睡眠监测系统</div>
+            <span id="bedBadge" class="bed-badge">离线 / 待机</span>
+        </div>
+        <div class="status-row">
+            <div class="conn-badge">
+                <span id="connDot" class="dot"></span>
+                <span id="connText">未连接</span>
+            </div>
+            <span id="lastTime" class="card-subtitle">等待设备上报...</span>
+        </div>
+    </div>
+
+    <!-- 2. 实时数据卡（含睡眠质量评分） -->
+    <div class="card">
+        <div class="card-title">
+            <span>实时监测与睡眠评估</span>
+            <span class="card-subtitle">每 2 秒自动同步</span>
+        </div>
+
+        <div class="score-banner">
+            <div class="score-left">
+                <span id="valScore" class="score-num">--</span>
+                <span class="score-unit">分</span>
+            </div>
+            <div class="score-right">
+                <span id="valLevel" class="level-tag">未评估</span>
+                <span id="adviceText" class="advice-text">等待睡眠数据...</span>
+            </div>
+        </div>
+
+        <div class="data-list">
+            <div class="data-row">
+                <span class="data-label">当前在床状态</span>
+                <div class="data-value-wrap">
+                    <span id="valInBed" class="data-value">--</span>
+                </div>
+            </div>
+            <div class="data-row">
+                <span class="data-label">累计在床时长</span>
+                <div class="data-value-wrap">
+                    <span id="valBedMins" class="data-value">--</span>
+                    <span class="data-unit">min</span>
+                </div>
+            </div>
+            <div class="data-row">
+                <span class="data-label">累计翻身 / 体动次数</span>
+                <div class="data-value-wrap">
+                    <span id="valMoveCnt" class="data-value">--</span>
+                    <span class="data-unit">次</span>
+                </div>
+            </div>
+            <div class="data-row">
+                <span class="data-label">卧室环境温度</span>
+                <div class="data-value-wrap">
+                    <span id="valTemp" class="data-value">--</span>
+                    <span class="data-unit">℃</span>
+                </div>
+            </div>
+            <div class="data-row">
+                <span class="data-label">卧室环境湿度</span>
+                <div class="data-value-wrap">
+                    <span id="valHumi" class="data-value">--</span>
+                    <span class="data-unit">%RH</span>
+                </div>
+            </div>
+            <div class="data-row">
+                <span class="data-label">指测实时心率</span>
+                <div class="data-value-wrap">
+                    <span id="valHr" class="data-value">--</span>
+                    <span class="data-unit">bpm</span>
+                </div>
+            </div>
+            <div class="data-row">
+                <span class="data-label">指测实时血氧</span>
+                <div class="data-value-wrap">
+                    <span id="valSpo2" class="data-value">--</span>
+                    <span class="data-unit">%</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 异常提醒 / 报警状态卡 -->
+    <div class="card">
+        <div class="card-title">
+            <span>异常提醒</span>
+            <span class="card-subtitle">静音预警 · 不打扰睡眠</span>
+        </div>
+        <div id="alarmContainer">
+            <div class="alarm-ok">运行正常 ✓</div>
+        </div>
+    </div>
+
+    <!-- 4. 控制卡 -->
+    <div class="card">
+        <div class="card-title">
+            <span>远程控制</span>
+            <span class="card-subtitle">立即同步至床头设备</span>
+        </div>
+        <button id="btnReset" class="ctrl-btn" type="button">清零本次睡眠统计（开启新一轮）</button>
+    </div>
+
+    <!-- 5. 阈值设置卡 -->
+    <div class="card">
+        <div class="card-title">
+            <span>阈值设置</span>
+            <span class="card-subtitle">发送后立即生效</span>
+        </div>
+        <div class="th-list">
+            <div class="th-row">
+                <div class="th-info">
+                    <span class="th-name">体动提醒阈值 (5~100 次)</span>
+                    <span class="th-cur">当前设备值：<strong id="curMovTh">30</strong> 次</span>
+                </div>
+                <input id="inpMovTh" class="th-input" type="number" min="5" max="100" value="30" inputmode="numeric">
+                <button id="btnMovTh" class="th-send-btn" type="button">发送</button>
+            </div>
+            <div class="th-row">
+                <div class="th-info">
+                    <span class="th-name">温度上限阈值 (20~40 ℃)</span>
+                    <span class="th-cur">当前设备值：<strong id="curTempH">28</strong> ℃</span>
+                </div>
+                <input id="inpTempH" class="th-input" type="number" min="20" max="40" value="28" inputmode="numeric">
+                <button id="btnTempH" class="th-send-btn" type="button">发送</button>
+            </div>
+            <div class="th-row">
+                <div class="th-info">
+                    <span class="th-name">湿度上限阈值 (40~90 %)</span>
+                    <span class="th-cur">当前设备值：<strong id="curHumiH">70</strong> %</span>
+                </div>
+                <input id="inpHumiH" class="th-input" type="number" min="40" max="90" value="70" inputmode="numeric">
+                <button id="btnHumiH" class="th-send-btn" type="button">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. 原始报文日志卡（默认折叠） -->
+    <div class="card">
+        <div id="logHeader" class="card-title log-header">
+            <span>原始报文日志</span>
+            <span id="logToggleHint" class="log-toggle-hint">点击展开 ▾</span>
+        </div>
+        <div id="logBody" class="log-body">
+            <div class="log-line">暂无通信报文</div>
+        </div>
+    </div>
+
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="mqtt.min.js"></script>
+<script>
+(function () {
+    // 固定 PRD 锁定通信 Topic（不可动态修改）
+    const BROKER_URL   = 'wss://broker.emqx.io:8084/mqtt';
+    const UPLOAD_TOPIC = '123456/654321/sleepmonitor/upload';
+    const CMD_TOPIC    = '123456/654321/sleepmonitor/cmd';
+
+    const state = {
+        hasData: false,
+        in_bed: 0,
+        bed_mins: 0,
+        move_cnt: 0,
+        temp: 0,
+        humi: 0,
+        hr: 0,
+        spo2: 0,
+        score: 0,
+        quality_lvl: 0,
+        mov_th: 30,
+        temp_h: 28,
+        humi_h: 70
+    };
+
+    // “预测 - 同步 - 接管”三步状态机，避免刚设置完阈值被旧上行帧覆盖
+    const waitingSync = {
+        mov_th: false,
+        temp_h: false,
+        humi_h: false,
+        reset:  false
+    };
+    const syncTimers = {};
+    const inputInited = { mov_th: false, temp_h: false, humi_h: false };
+    const logs = [];
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    function nowStr() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function pushLog(dir, text) {
+        logs.unshift(`[${nowStr()}] ${dir} ${text}`);
+        if (logs.length > 20) logs.length = 20;
+        const body = $('logBody');
+        body.innerHTML = logs.map((l) => `<div class="log-line">${escapeHtml(l)}</div>`).join('');
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    function setSyncTimeout(key) {
+        clearTimeout(syncTimers[key]);
+        syncTimers[key] = setTimeout(() => {
+            waitingSync[key] = false;
+        }, 5000);
+    }
+
+    function isAnySyncWaiting() {
+        return waitingSync.mov_th || waitingSync.temp_h || waitingSync.humi_h || waitingSync.reset;
+    }
+
+    function levelInfo(lvl) {
+        switch (lvl) {
+            case 1: return { text: '优 · GOOD', cls: 'lv-1', advice: '睡眠状态良好，请继续保持规律作息' };
+            case 2: return { text: '良 · FAIR', cls: 'lv-2', advice: '睡眠较平稳，注意保持舒适的卧室环境' };
+            case 3: return { text: '一般 · NORM', cls: 'lv-3', advice: '存在轻度干扰或时长不足，建议适当调整' };
+            case 4: return { text: '差 · POOR', cls: 'lv-4', advice: '睡眠质量偏低，请关注体动、温湿度与作息' };
+            default: return { text: '未评估', cls: '', advice: '等待睡眠数据...' };
+        }
+    }
+
+    function computeAlarms() {
+        const alarms = [];
+        if (!state.hasData) return alarms;
+
+        if (state.move_cnt > state.mov_th) {
+            alarms.push(`翻身/体动次数超阈值（当前 ${state.move_cnt} 次 > 阈值 ${state.mov_th} 次）`);
+        }
+        if (state.temp > state.temp_h) {
+            alarms.push(`卧室温度过高（当前 ${state.temp.toFixed(1)}℃ > 上限 ${state.temp_h}℃）`);
+        } else if (state.temp > 0 && state.temp < 18) {
+            alarms.push(`卧室温度偏低（当前 ${state.temp.toFixed(1)}℃ < 18.0℃）`);
+        }
+        if (state.humi > state.humi_h) {
+            alarms.push(`卧室湿度过高（当前 ${state.humi.toFixed(1)}% > 上限 ${state.humi_h}%）`);
+        } else if (state.humi > 0 && state.humi < 35) {
+            alarms.push(`卧室空气偏干（当前 ${state.humi.toFixed(1)}% < 35.0%）`);
+        }
+        if (state.hr > 0 && (state.hr < 50 || state.hr > 100)) {
+            alarms.push(`指测心率异常（当前 ${state.hr} bpm，参考范围 50~100 bpm）`);
+        }
+        if (state.spo2 > 0 && state.spo2 < 95) {
+            alarms.push(`指测血氧偏低（当前 ${state.spo2}% < 95%）`);
+        }
+        return alarms;
+    }
+
+    function renderAlarms(alarms) {
+        const box = $('alarmContainer');
+        if (!alarms.length) {
+            box.innerHTML = '<div class="alarm-ok">运行正常 ✓</div>';
+        } else {
+            box.innerHTML = '<div class="alarm-list">' +
+                alarms.map((msg) => `<div class="alarm-item">⚠ ${escapeHtml(msg)}</div>`).join('') +
+                '</div>';
+        }
+    }
+
+    function updateUI() {
+        if (!state.hasData) return;
+
+        // 顶部在床徽章
+        const bedBadge = $('bedBadge');
+        if (state.in_bed === 1) {
+            bedBadge.textContent = '当前在床';
+            bedBadge.className = 'bed-badge in-bed';
+        } else {
+            bedBadge.textContent = '当前离床';
+            bedBadge.className = 'bed-badge';
+        }
+
+        // 评分与等级
+        $('valScore').textContent = String(state.score);
+        const lv = levelInfo(state.quality_lvl);
+        const lvEl = $('valLevel');
+        lvEl.textContent = lv.text;
+        lvEl.className = 'level-tag ' + lv.cls;
+        $('adviceText').textContent = lv.advice;
+
+        // 实时字段
+        $('valInBed').textContent   = state.in_bed === 1 ? '在床' : '离床';
+        $('valBedMins').textContent = String(state.bed_mins);
+
+        const movEl = $('valMoveCnt');
+        movEl.textContent = String(state.move_cnt);
+        movEl.classList.toggle('alarm', state.move_cnt > state.mov_th);
+
+        const tempEl = $('valTemp');
+        tempEl.textContent = state.temp.toFixed(1);
+        tempEl.classList.toggle('alarm', state.temp > state.temp_h || (state.temp > 0 && state.temp < 18));
+
+        const humiEl = $('valHumi');
+        humiEl.textContent = state.humi.toFixed(1);
+        humiEl.classList.toggle('alarm', state.humi > state.humi_h || (state.humi > 0 && state.humi < 35));
+
+        const hrEl = $('valHr');
+        hrEl.textContent = state.hr > 0 ? String(state.hr) : '--';
+        hrEl.classList.toggle('alarm', state.hr > 0 && (state.hr < 50 || state.hr > 100));
+
+        const spo2El = $('valSpo2');
+        spo2El.textContent = state.spo2 > 0 ? String(state.spo2) : '--';
+        spo2El.classList.toggle('alarm', state.spo2 > 0 && state.spo2 < 95);
+
+        // 当前设备阈值显示（不强行覆盖正在编辑的输入框）
+        $('curMovTh').textContent = String(state.mov_th);
+        $('curTempH').textContent = String(state.temp_h);
+        $('curHumiH').textContent = String(state.humi_h);
+
+        if (!inputInited.mov_th && document.activeElement !== $('inpMovTh')) {
+            $('inpMovTh').value = String(state.mov_th);
+            inputInited.mov_th = true;
+        }
+        if (!inputInited.temp_h && document.activeElement !== $('inpTempH')) {
+            $('inpTempH').value = String(state.temp_h);
+            inputInited.temp_h = true;
+        }
+        if (!inputInited.humi_h && document.activeElement !== $('inpHumiH')) {
+            $('inpHumiH').value = String(state.humi_h);
+            inputInited.humi_h = true;
+        }
+    }
+
+    function parsePayload(raw) {
+        const parts = raw.trim().split(',');
+        if (parts.length < 12) return;
+
+        const in_bed      = parseInt(parts[0], 10) || 0;
+        const bed_mins    = parseInt(parts[1], 10) || 0;
+        const move_cnt    = parseInt(parts[2], 10) || 0;
+        const temp        = parseFloat(parts[3]);
+        const humi        = parseFloat(parts[4]);
+        const hr          = parseInt(parts[5], 10) || 0;
+        const spo2        = parseInt(parts[6], 10) || 0;
+        const score       = parseInt(parts[7], 10) || 0;
+        const quality_lvl = parseInt(parts[8], 10) || 0;
+        const mov_th      = parseInt(parts[9], 10) || 30;
+        const temp_h      = parseInt(parts[10], 10) || 28;
+        const humi_h      = parseInt(parts[11], 10) || 70;
+
+        state.hasData = true;
+        state.in_bed  = in_bed;
+        state.temp    = isNaN(temp) ? 0 : temp;
+        state.humi    = isNaN(humi) ? 0 : humi;
+        state.hr      = hr;
+        state.spo2    = spo2;
+
+        // 校验远程清零是否同步完成
+        if (waitingSync.reset) {
+            if (bed_mins === 0 && move_cnt === 0) {
+                waitingSync.reset = false;
+                clearTimeout(syncTimers.reset);
+            }
+        }
+        if (!waitingSync.reset) {
+            state.bed_mins    = bed_mins;
+            state.move_cnt    = move_cnt;
+            state.score       = score;
+            state.quality_lvl = quality_lvl;
+        }
+
+        // 校验各阈值是否同步完成
+        if (waitingSync.mov_th && mov_th === state.mov_th) {
+            waitingSync.mov_th = false;
+            clearTimeout(syncTimers.mov_th);
+        }
+        if (!waitingSync.mov_th) state.mov_th = mov_th;
+
+        if (waitingSync.temp_h && temp_h === state.temp_h) {
+            waitingSync.temp_h = false;
+            clearTimeout(syncTimers.temp_h);
+        }
+        if (!waitingSync.temp_h) state.temp_h = temp_h;
+
+        if (waitingSync.humi_h && humi_h === state.humi_h) {
+            waitingSync.humi_h = false;
+            clearTimeout(syncTimers.humi_h);
+        }
+        if (!waitingSync.humi_h) state.humi_h = humi_h;
+
+        $('lastTime').textContent = '更新于 ' + nowStr();
+        updateUI();
+
+        if (!isAnySyncWaiting()) {
+            renderAlarms(computeAlarms());
+        }
+    }
+
+    // MQTT 连接（WSS 优先，随机 ClientID，3s 自动重连）
+    const client = mqtt.connect(BROKER_URL, {
+        clientId: 'sleep_app_' + Math.random().toString(36).substr(2, 6),
+        reconnectPeriod: 3000,
+        connectTimeout: 10000
+    });
+
+    function setConnUI(connected, label) {
+        $('connDot').classList.toggle('connected', connected);
+        $('connText').textContent = label;
+    }
+
+    client.on('connect', () => {
+        setConnUI(true, '已连接');
+        client.subscribe(UPLOAD_TOPIC, (err) => {
+            if (!err) pushLog('SYS', '已订阅 ' + UPLOAD_TOPIC);
+        });
+    });
+
+    client.on('reconnect', () => setConnUI(false, '重连中...'));
+    client.on('close',     () => setConnUI(false, '未连接'));
+    client.on('offline',   () => setConnUI(false, '未连接'));
+    client.on('error',     () => setConnUI(false, '连接异常'));
+
+    client.on('message', (topic, payload) => {
+        const text = payload.toString();
+        pushLog('RX', text);
+        parsePayload(text);
+    });
+
+    function sendCmd(cmd) {
+        if (!client.connected) {
+            showToast('MQTT 尚未连接，请稍候');
+            return false;
+        }
+        client.publish(CMD_TOPIC, cmd);
+        pushLog('TX', cmd);
+        return true;
+    }
+
+    // 控制按钮：01 清零本次睡眠统计
+    $('btnReset').addEventListener('click', () => {
+        if (!sendCmd('01')) return;
+        waitingSync.reset = true;
+        setSyncTimeout('reset');
+        state.bed_mins = 0;
+        state.move_cnt = 0;
+        updateUI();
+        renderAlarms(computeAlarms());
+
+        const btn = $('btnReset');
+        btn.classList.add('feedback');
+        btn.textContent = '已发送清零指令 ✓';
+        showToast('已发送清零睡眠统计指令');
+        setTimeout(() => {
+            btn.classList.remove('feedback');
+            btn.textContent = '清零本次睡眠统计（开启新一轮）';
+        }, 1200);
+    });
+
+    // 阈值发送通用处理（乐观预测 + 状态冻结 + 范围校验）
+    function bindThreshold(btnId, inpId, key, code, minV, maxV, label) {
+        $(btnId).addEventListener('click', () => {
+            const raw = parseInt($(inpId).value, 10);
+            if (isNaN(raw) || raw < minV || raw > maxV) {
+                showToast(`${label}范围需在 ${minV}~${maxV} 之间`);
+                return;
+            }
+            if (!sendCmd(`${code},${raw}`)) return;
+
+            state[key] = raw;
+            waitingSync[key] = true;
+            setSyncTimeout(key);
+            updateUI();
+            renderAlarms(computeAlarms());
+
+            const btn = $(btnId);
+            btn.classList.add('sent');
+            btn.textContent = '已发';
+            showToast(`${label}已设为 ${raw}`);
+            setTimeout(() => {
+                btn.classList.remove('sent');
+                btn.textContent = '发送';
+            }, 1000);
+        });
+    }
+
+    bindThreshold('btnMovTh', 'inpMovTh', 'mov_th', '02', 5, 100, '体动阈值');
+    bindThreshold('btnTempH', 'inpTempH', 'temp_h', '03', 20, 40, '温度上限');
+    bindThreshold('btnHumiH', 'inpHumiH', 'humi_h', '04', 40, 90, '湿度上限');
+
+    // 日志卡折叠/展开
+    $('logHeader').addEventListener('click', () => {
+        const body = $('logBody');
+        const open = body.classList.toggle('open');
+        $('logToggleHint').textContent = open ? '点击收起 ▴' : '点击展开 ▾';
+    });
+})();
+</script>
+</body>
+</html>
