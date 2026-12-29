@@ -541,26 +541,26 @@
         <div class="th-list">
             <div class="th-row">
                 <div class="th-info">
-                    <span class="th-name">体动提醒阈值 (5~100 次)</span>
+                    <span class="th-name">体动提醒阈值</span>
                     <span class="th-cur">当前设备值：<strong id="curMovTh">30</strong> 次</span>
                 </div>
-                <input id="inpMovTh" class="th-input" type="number" min="5" max="100" value="30" inputmode="numeric">
+                <input id="inpMovTh" class="th-input" type="number" value="30" inputmode="numeric">
                 <button id="btnMovTh" class="th-send-btn" type="button">发送</button>
             </div>
             <div class="th-row">
                 <div class="th-info">
-                    <span class="th-name">温度上限阈值 (20~40 ℃)</span>
+                    <span class="th-name">温度上限阈值</span>
                     <span class="th-cur">当前设备值：<strong id="curTempH">28</strong> ℃</span>
                 </div>
-                <input id="inpTempH" class="th-input" type="number" min="20" max="40" value="28" inputmode="numeric">
+                <input id="inpTempH" class="th-input" type="number" value="28" inputmode="numeric">
                 <button id="btnTempH" class="th-send-btn" type="button">发送</button>
             </div>
             <div class="th-row">
                 <div class="th-info">
-                    <span class="th-name">湿度上限阈值 (40~90 %)</span>
+                    <span class="th-name">湿度上限阈值</span>
                     <span class="th-cur">当前设备值：<strong id="curHumiH">70</strong> %</span>
                 </div>
-                <input id="inpHumiH" class="th-input" type="number" min="40" max="90" value="70" inputmode="numeric">
+                <input id="inpHumiH" class="th-input" type="number" value="70" inputmode="numeric">
                 <button id="btnHumiH" class="th-send-btn" type="button">发送</button>
             </div>
         </div>
@@ -892,12 +892,12 @@
         }, 1200);
     });
 
-    // 阈值发送通用处理（乐观预测 + 状态冻结 + 范围校验）
-    function bindThreshold(btnId, inpId, key, code, minV, maxV, label) {
+    // 阈值发送通用处理（不限制范围，仅校验有效非负整数 + 乐观预测）
+    function bindThreshold(btnId, inpId, key, code, label) {
         $(btnId).addEventListener('click', () => {
             const raw = parseInt($(inpId).value, 10);
-            if (isNaN(raw) || raw < minV || raw > maxV) {
-                showToast(`${label}范围需在 ${minV}~${maxV} 之间`);
+            if (isNaN(raw) || raw < 0) {
+                showToast(`请输入有效的 ${label}`);
                 return;
             }
             if (!sendCmd(`${code},${raw}`)) return;
@@ -919,9 +919,9 @@
         });
     }
 
-    bindThreshold('btnMovTh', 'inpMovTh', 'mov_th', '02', 5, 100, '体动阈值');
-    bindThreshold('btnTempH', 'inpTempH', 'temp_h', '03', 20, 40, '温度上限');
-    bindThreshold('btnHumiH', 'inpHumiH', 'humi_h', '04', 40, 90, '湿度上限');
+    bindThreshold('btnMovTh', 'inpMovTh', 'mov_th', '02', '体动阈值');
+    bindThreshold('btnTempH', 'inpTempH', 'temp_h', '03', '温度上限');
+    bindThreshold('btnHumiH', 'inpHumiH', 'humi_h', '04', '湿度上限');
 
     // 日志卡折叠/展开
     $('logHeader').addEventListener('click', () => {
