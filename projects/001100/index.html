@@ -658,11 +658,11 @@
 
     function levelInfo(lvl) {
         switch (lvl) {
-            case 1: return { text: '优 · GOOD', cls: 'lv-1', advice: '睡眠状态良好，请继续保持规律作息' };
-            case 2: return { text: '良 · FAIR', cls: 'lv-2', advice: '睡眠较平稳，注意保持舒适的卧室环境' };
-            case 3: return { text: '一般 · NORM', cls: 'lv-3', advice: '存在轻度干扰或时长不足，建议适当调整' };
-            case 4: return { text: '差 · POOR', cls: 'lv-4', advice: '睡眠质量偏低，请关注体动、温湿度与作息' };
-            default: return { text: '未评估', cls: '', advice: '等待睡眠数据...' };
+            case 1: return { text: '优 · GOOD', cls: 'lv-1', advice: '上次睡后评估：状态良好，请保持规律作息' };
+            case 2: return { text: '良 · FAIR', cls: 'lv-2', advice: '上次睡后评估：较平稳，注意舒适睡眠环境' };
+            case 3: return { text: '一般 · NORM', cls: 'lv-3', advice: '上次睡后评估：存在轻度干扰，建议适当调整' };
+            case 4: return { text: '差 · POOR', cls: 'lv-4', advice: '上次睡后评估：质量偏低，请关注体动与环境' };
+            default: return { text: '待结算', cls: '', advice: '本次睡眠结束后自动生成睡后得分' };
         }
     }
 
@@ -712,8 +712,8 @@
             bedBadge.className = 'bed-badge';
         }
 
-        // 评分与等级
-        $('valScore').textContent = String(state.score);
+        // 评分与等级（睡后结算得分：quality_lvl=0 时显示 --）
+        $('valScore').textContent = state.quality_lvl > 0 ? String(state.score) : '--';
         const lv = levelInfo(state.quality_lvl);
         const lvEl = $('valLevel');
         lvEl.textContent = lv.text;
